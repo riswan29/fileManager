@@ -1,0 +1,318 @@
+{% extends 'files/base.html' %}
+
+{% block title %}Browse {{ folder.name }} - File Manager{% endblock %}
+
+{% block extra_css %}
+<style>
+    .browse-header {
+        display: flex;
+        justify-content: between;
+        align-items: center;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .header-info h1 {
+        color: #333;
+        margin-bottom: 0.25rem;
+    }
+    .header-info .folder-path {
+        color: #666;
+        font-size: 0.9rem;
+    }
+    .search-container {
+        position: relative;
+        width: 300px;
+    }
+    .search-input {
+        width: 100%;
+        padding: 0.75rem 1rem 0.75rem 2.5rem;
+        border: 2px solid #e1e5e9;
+        border-radius: 25px;
+        font-size: 0.9rem;
+        transition: all 0.3s;
+        background: white;
+    }
+    .search-input:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    .search-icon {
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #666;
+    }
+    .files-container {
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
+    .files-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .files-table th {
+        background: #f8f9fa;
+        padding: 1rem;
+        text-align: left;
+        font-weight: 600;
+        color: #333;
+        border-bottom: 2px solid #e9ecef;
+    }
+    .files-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #e9ecef;
+        transition: background-color 0.2s;
+    }
+    .files-table tr:hover td {
+        background: #f8f9fa;
+    }
+    .files-table tr:last-child td {
+        border-bottom: none;
+    }
+    .file-icon {
+        width: 40px;
+        text-align: center;
+        font-size: 1.2rem;
+    }
+    .file-name {
+        font-weight: 500;
+        color: #333;
+    }
+    .file-type {
+        color: #666;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+    }
+    .file-size {
+        color: #666;
+        font-size: 0.9rem;
+    }
+    .file-date {
+        color: #666;
+        font-size: 0.9rem;
+    }
+    .file-action a {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 500;
+        transition: color 0.2s;
+    }
+    .file-action a:hover {
+        color: #764ba2;
+    }
+    .loading-indicator {
+        text-align: center;
+        padding: 2rem;
+        color: #666;
+        display: none;
+    }
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        color: #666;
+    }
+    .file-row {
+        cursor: pointer;
+    }
+    .back-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 500;
+        margin-bottom: 1rem;
+    }
+    .back-button:hover {
+        color: #764ba2;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<a href="{% url 'folder_list' %}" class="back-button">← Kembali ke Daftar Folder</a>
+
+<div class="browse-header">
+    <div class="header-info">
+        <h1>{{ folder.name }}</h1>
+        <div class="folder-path">{{ folder.path }}</div>
+    </div>
+    <div class="search-container">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Cari file...">
+    </div>
+</div>
+
+<div class="files-container">
+    <table class="files-table">
+        <thead>
+            <tr>
+                <th width="50px"></th>
+                <th>Nama File</th>
+                <th width="100px">Tipe</th>
+                <th width="120px">Ukuran</th>
+                <th width="180px">Modifikasi</th>
+                <th width="100px">Aksi</th>
+            </tr>
+        </thead>
+        <tbody id="filesTableBody">
+            <!-- Files will be loaded here via JavaScript -->
+        </tbody>
+    </table>
+
+    <div id="loadingIndicator" class="loading-indicator">
+        Memuat file...
+    </div>
+
+    <div id="emptyState" class="empty-state" style="display: none;">
+        Tidak ada file yang ditemukan
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentPage = 1;
+    let isLoading = false;
+    let hasMore = true;
+    let currentSearch = '';
+
+    // Function to get file icon based on extension
+    function getFileIcon(extension) {
+        const iconMap = {
+            '.pdf': '📕',
+            '.doc': '📄',
+            '.docx': '📄',
+            '.xls': '📊',
+            '.xlsx': '📊',
+            '.ppt': '📽️',
+            '.pptx': '📽️',
+            '.txt': '📝',
+            '.zip': '📦',
+            '.rar': '📦',
+            '.jpg': '🖼️',
+            '.jpeg': '🖼️',
+            '.png': '🖼️',
+            '.gif': '🖼️',
+            '.mp4': '🎬',
+            '.avi': '🎬',
+            '.mp3': '🎵',
+            '.wav': '🎵'
+        };
+        return iconMap[extension.toLowerCase()] || '📄';
+    }
+
+    // Function to format file size
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    // Function to format date
+    function formatDate(timestamp) {
+        const date = new Date(timestamp * 1000);
+        return date.toLocaleDateString('id-ID') + ' ' + date.toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    // Function to load files
+    async function loadFiles(page = 1, search = '') {
+        if (isLoading) return;
+
+        isLoading = true;
+        document.getElementById('loadingIndicator').style.display = 'block';
+
+        try {
+            const response = await fetch(`/api/files/{{ folder.id }}/?page=${page}&search=${encodeURIComponent(search)}`);
+            const data = await response.json();
+
+            if (page === 1) {
+                document.getElementById('filesTableBody').innerHTML = '';
+            }
+
+            if (data.files.length > 0) {
+                data.files.forEach(file => {
+                    const row = document.createElement('tr');
+                    row.className = 'file-row';
+                    row.innerHTML = `
+                        <td class="file-icon">${getFileIcon(file.type)}</td>
+                        <td>
+                            <div class="file-name">${file.name}</div>
+                        </td>
+                        <td class="file-type">${file.type || 'File'}</td>
+                        <td class="file-size">${formatFileSize(file.size)}</td>
+                        <td class="file-date">${formatDate(file.modified)}</td>
+                        <td class="file-action">
+                            <a href="file:///${file.path.replace(/\\/g, '/')}" target="_blank">Buka</a>
+                        </td>
+                    `;
+                    document.getElementById('filesTableBody').appendChild(row);
+                });
+
+                hasMore = data.has_more;
+                currentPage = page;
+            } else {
+                if (page === 1) {
+                    document.getElementById('emptyState').style.display = 'block';
+                }
+                hasMore = false;
+            }
+        } catch (error) {
+            console.error('Error loading files:', error);
+        } finally {
+            isLoading = false;
+            document.getElementById('loadingIndicator').style.display = 'none';
+        }
+    }
+
+    // Infinite scroll
+    function handleScroll() {
+        const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
+
+        if (scrollTop + clientHeight >= scrollHeight - 100 && hasMore && !isLoading) {
+            loadFiles(currentPage + 1, currentSearch);
+        }
+    }
+
+    // Search functionality
+    let searchTimeout;
+    function handleSearch(event) {
+        clearTimeout(searchTimeout);
+        currentSearch = event.target.value;
+
+        searchTimeout = setTimeout(() => {
+            currentPage = 1;
+            hasMore = true;
+            document.getElementById('emptyState').style.display = 'none';
+            loadFiles(1, currentSearch);
+        }, 500);
+    }
+
+    // Auto-refresh polling
+    function startAutoRefresh() {
+        setInterval(() => {
+            if (!isLoading && currentSearch === '') {
+                loadFiles(1, '');
+            }
+        }, 5000); // Refresh every 5 seconds
+    }
+
+    // Event listeners
+    document.addEventListener('DOMContentLoaded', function() {
+        loadFiles(1, '');
+        window.addEventListener('scroll', handleScroll);
+        document.getElementById('searchInput').addEventListener('input', handleSearch);
+        startAutoRefresh();
+    });
+</script>
+{% endblock %}
