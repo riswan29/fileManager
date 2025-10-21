@@ -1,82 +1,434 @@
-<!DOCTYPE html>
+
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#667eea"/>
+    <meta name="description" content="Aplikasi manajemen file lokal dengan pencarian cepat"/>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="File Manager">
+
+    <!-- Icons -->
+    <link rel="icon" type="image/png" href="/static/images/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/images/icon-192.png">
+
+    <!-- Manifest -->
+    <link rel="manifest" href="/static/manifest.json">
+
     <title>{% block title %}File Manager{% endblock %}</title>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
     <style>
+        /* Global Styles */
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f5f7fa;
-            color: #333;
-        }
-        .navbar {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            min-height: 100vh;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        /* Navbar Styles */
+        .navbar {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
             padding: 1rem 2rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
+
         .navbar-brand {
             font-size: 1.5rem;
-            font-weight: 700;
+            font-weight: bold;
+            color: white;
+            text-decoration: none;
         }
+
         .navbar-user {
             display: flex;
             align-items: center;
             gap: 1rem;
+            color: white;
         }
-        .btn-logout {
+
+        .navbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .btn-search {
             background: rgba(255,255,255,0.2);
             color: white;
             border: 1px solid rgba(255,255,255,0.3);
             padding: 0.5rem 1rem;
-            border-radius: 5px;
+            border-radius: 8px;
             cursor: pointer;
-            text-decoration: none;
-            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
         }
-        .btn-logout:hover {
+
+        .btn-search:hover {
             background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 2rem;
+
+        .search-shortcut {
+            font-size: 0.7rem;
+            opacity: 0.8;
         }
+
+        .btn-install-app {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-install-app:hover {
+            background: #218838;
+            transform: translateY(-1px);
+        }
+
+        .btn-logout {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* Messages */
         .messages {
-            margin-bottom: 1rem;
+            margin-bottom: 2rem;
         }
+
         .alert {
             padding: 1rem;
-            border-radius: 5px;
+            border-radius: 8px;
             margin-bottom: 1rem;
+            border-left: 4px solid;
         }
+
         .alert-success {
             background: #d4edda;
+            border-color: #c3e6cb;
             color: #155724;
-            border: 1px solid #c3e6cb;
         }
+
         .alert-error {
             background: #f8d7da;
+            border-color: #f5c6cb;
             color: #721c24;
-            border: 1px solid #f5c6cb;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+
+        /* PWA Install Prompt */
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+            padding: 1rem;
+            z-index: 1000;
+            max-width: 300px;
+            animation: slideUp 0.3s ease-out;
+            border-left: 4px solid #667eea;
+        }
+        .install-prompt.hidden {
+            display: none;
+        }
+        .install-prompt-content {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .install-prompt-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .btn-install {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            flex: 1;
+        }
+        .btn-install:hover {
+            background: #5a6fd8;
+        }
+        .btn-cancel {
+            background: #f8f9fa;
+            color: #666;
+            border: 1px solid #dee2e6;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            flex: 1;
+        }
+        .btn-cancel:hover {
+            background: #e9ecef;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        /* App Installed Indicator */
+        .app-installed {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: #28a745;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            z-index: 1001;
+        }
+
+        /* Search Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            animation: slideIn 0.3s;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem;
+            border-bottom: 1px solid #e1e5e9;
+        }
+        .modal-header h2 {
+            margin: 0;
+            color: #333;
+        }
+        .close-modal {
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #666;
+            padding: 0.5rem;
+            line-height: 1;
+        }
+        .close-modal:hover {
+            color: #333;
+        }
+        .search-input-container {
+            position: relative;
+            padding: 1.5rem;
+            border-bottom: 1px solid #e1e5e9;
+        }
+        #globalSearchInput {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.5rem;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        #globalSearchInput:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .search-input-container .search-icon {
+            position: absolute;
+            left: 2rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #666;
+        }
+        .search-results {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+        .empty-search {
+            text-align: center;
+            padding: 3rem;
+            color: #666;
+        }
+        .empty-search .empty-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        .search-result-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .search-result-item:hover {
+            background-color: #f8f9fa;
+        }
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        .result-icon {
+            font-size: 1.5rem;
+            margin-right: 1rem;
+            width: 40px;
+            text-align: center;
+        }
+        .result-info {
+            flex: 1;
+        }
+        .result-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.25rem;
+        }
+        .result-meta {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.8rem;
+            color: #666;
+        }
+        .result-folder {
+            background: #e9ecef;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+        }
+        .result-action {
+            margin-left: auto;
+        }
+        .btn-open {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+        .btn-open:hover {
+            background: #5a6fd8;
+        }
+        .search-stats {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid #e1e5e9;
+            font-size: 0.8rem;
+            color: #666;
+            background: #f8f9fa;
+        }
+        .loading-results {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+        .no-results {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
         }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    <!-- App Installed Indicator -->
+    <div id="appInstalled" class="app-installed" style="display: none;">
+        📱 App Terinstall
+    </div>
+
     <nav class="navbar">
         <div class="navbar-brand">File Manager</div>
         <div class="navbar-user">
+            <div class="navbar-actions">
+                <button class="btn-search" id="openSearchModal">
+                    🔍 Search
+                    <span class="search-shortcut">Ctrl+K</span>
+                </button>
+                <button class="btn-install-app" id="installButton" style="display: none;">
+                    📲 Install
+                </button>
+            </div>
             <span>Halo, {{ request.user.username }}</span>
             <a href="{% url 'logout' %}" class="btn-logout">Logout</a>
         </div>
@@ -97,6 +449,289 @@
         {% endblock %}
     </div>
 
-    {% block extra_js %}{% endblock %}
+    <!-- PWA Install Prompt -->
+    <div id="installPrompt" class="install-prompt hidden">
+        <div class="install-prompt-content">
+            <strong>Install File Manager?</strong>
+            <small>Install aplikasi untuk akses cepat dan pengalaman yang lebih baik</small>
+            <div class="install-prompt-buttons">
+                <button id="installConfirm" class="btn-install">Install</button>
+                <button id="installCancel" class="btn-cancel">Nanti</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include Search Modal -->
+    {% include 'files/components/search_modal.html' %}
+
+    {% block extra_js %}
+    <script>
+        // PWA Installation
+        let deferredPrompt;
+        const installButton = document.getElementById('installButton');
+        const installPrompt = document.getElementById('installPrompt');
+        const installConfirm = document.getElementById('installConfirm');
+        const installCancel = document.getElementById('installCancel');
+
+        // Check if app is already installed
+        if (window.matchMedia('(display-mode: standalone)').matches) {
+            document.getElementById('appInstalled').style.display = 'block';
+        }
+
+        // Before install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+
+            // Show install button
+            installButton.style.display = 'block';
+
+            // Show prompt after 5 seconds
+            setTimeout(() => {
+                if (deferredPrompt) {
+                    installPrompt.classList.remove('hidden');
+                }
+            }, 5000);
+        });
+
+        // Install button click
+        installButton.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+
+                if (outcome === 'accepted') {
+                    installButton.style.display = 'none';
+                    installPrompt.classList.add('hidden');
+                    document.getElementById('appInstalled').style.display = 'block';
+                }
+
+                deferredPrompt = null;
+            }
+        });
+
+        // Install prompt buttons
+        installConfirm.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+
+                if (outcome === 'accepted') {
+                    installPrompt.classList.add('hidden');
+                    document.getElementById('appInstalled').style.display = 'block';
+                }
+
+                deferredPrompt = null;
+            }
+        });
+
+        installCancel.addEventListener('click', () => {
+            installPrompt.classList.add('hidden');
+            // Show again after 1 day
+            setTimeout(() => {
+                if (deferredPrompt) {
+                    installPrompt.classList.remove('hidden');
+                }
+            }, 24 * 60 * 60 * 1000);
+        });
+
+        // App installed event
+        window.addEventListener('appinstalled', () => {
+            installButton.style.display = 'none';
+            installPrompt.classList.add('hidden');
+            document.getElementById('appInstalled').style.display = 'block';
+            deferredPrompt = null;
+        });
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(function(registration) {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(function(error) {
+                        console.log('ServiceWorker registration failed: ', error);
+                    });
+            });
+        }
+
+        // Online/Offline detection
+        window.addEventListener('online', function() {
+            console.log('App is online');
+            // You can add online indicator here
+        });
+
+        window.addEventListener('offline', function() {
+            console.log('App is offline');
+            // You can add offline indicator here
+        });
+
+        // Global Search Functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const modal = document.getElementById('searchModal');
+            const openBtn = document.getElementById('openSearchModal');
+            const closeBtn = document.querySelector('.close-modal');
+            const searchInput = document.getElementById('globalSearchInput');
+            const searchResults = document.getElementById('searchResults');
+            const searchStats = document.getElementById('searchStats');
+
+            let searchTimeout;
+            let currentSearch = '';
+
+            // Open modal
+            openBtn.addEventListener('click', function() {
+                modal.style.display = 'block';
+                searchInput.focus();
+            });
+
+            // Close modal
+            closeBtn.addEventListener('click', function() {
+                modal.style.display = 'none';
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', function(event) {
+                if (event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+
+            // Keyboard shortcut
+            document.addEventListener('keydown', function(event) {
+                if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+                    event.preventDefault();
+                    modal.style.display = 'block';
+                    searchInput.focus();
+                }
+                if (event.key === 'Escape') {
+                    modal.style.display = 'none';
+                }
+            });
+
+            // Search functionality
+            searchInput.addEventListener('input', function(event) {
+                currentSearch = event.target.value.trim();
+                clearTimeout(searchTimeout);
+
+                if (currentSearch.length < 2) {
+                    showEmptyState();
+                    return;
+                }
+
+                searchResults.innerHTML = '<div class="loading-results">Mencari...</div>';
+
+                searchTimeout = setTimeout(() => {
+                    performGlobalSearch(currentSearch);
+                }, 300);
+            });
+
+            async function performGlobalSearch(query) {
+                try {
+                    const response = await fetch(`/api/search/?q=${encodeURIComponent(query)}`);
+                    const data = await response.json();
+
+                    displaySearchResults(data.results, query);
+                    updateSearchStats(data.count, query);
+
+                } catch (error) {
+                    console.error('Search error:', error);
+                    searchResults.innerHTML = '<div class="no-results">Error saat mencari</div>';
+                }
+            }
+
+            function displaySearchResults(results, query) {
+                if (results.length === 0) {
+                    searchResults.innerHTML = `
+                        <div class="no-results">
+                            <div>🔍</div>
+                            <p>Tidak ditemukan file dengan kata kunci "${query}"</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = '';
+                results.forEach(file => {
+                    const icon = getFileIcon(file.type);
+                    const size = formatFileSize(file.size);
+                    const date = formatDate(file.modified);
+
+                    html += `
+                        <div class="search-result-item" onclick="openFile('${file.path.replace(/'/g, "\\'")}')">
+                            <div class="result-icon">${icon}</div>
+                            <div class="result-info">
+                                <div class="result-name">${highlightText(file.name, query)}</div>
+                                <div class="result-meta">
+                                    <span>${size}</span>
+                                    <span>${date}</span>
+                                    <span class="result-folder">${file.folder_name}</span>
+                                </div>
+                            </div>
+                            <div class="result-action">
+                                <button class="btn-open">Buka</button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                searchResults.innerHTML = html;
+            }
+
+            function highlightText(text, query) {
+                const regex = new RegExp(`(${query})`, 'gi');
+                return text.replace(regex, '<mark>$1</mark>');
+            }
+
+            function updateSearchStats(count, query) {
+                searchStats.innerHTML = `Ditemukan ${count} file untuk "${query}"`;
+            }
+
+            function showEmptyState() {
+                searchResults.innerHTML = `
+                    <div class="empty-search">
+                        <div class="empty-icon">🔍</div>
+                        <p>Ketik untuk mencari file di semua folder</p>
+                    </div>
+                `;
+                searchStats.innerHTML = '';
+            }
+
+            // Utility functions
+            window.getFileIcon = function(extension) {
+                const iconMap = {
+                    '.pdf': '📕', '.doc': '📄', '.docx': '📄', '.xls': '📊', '.xlsx': '📊',
+                    '.ppt': '📽️', '.pptx': '📽️', '.txt': '📝', '.zip': '📦', '.rar': '📦',
+                    '.jpg': '🖼️', '.jpeg': '🖼️', '.png': '🖼️', '.gif': '🖼️', '.mp4': '🎬',
+                    '.avi': '🎬', '.mp3': '🎵', '.wav': '🎵'
+                };
+                return iconMap[extension.toLowerCase()] || '📄';
+            };
+
+            window.formatFileSize = function(bytes) {
+                if (bytes === 0) return '0 B';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            };
+
+            window.formatDate = function(timestamp) {
+                const date = new Date(timestamp * 1000);
+                return date.toLocaleDateString('id-ID') + ' ' + date.toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            window.openFile = function(filePath) {
+                // Clean path for Windows
+                const cleanPath = filePath.replace(/\\/g, '/');
+                const fileUrl = `file:///${cleanPath}`;
+                window.open(fileUrl, '_blank');
+            };
+        });
+    </script>
+    {% endblock %}
 </body>
 </html>

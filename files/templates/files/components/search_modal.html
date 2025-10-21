@@ -1,0 +1,189 @@
+<!-- files/templates/files/components/search_modal.html -->
+<div id="searchModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Cari File</h2>
+            <span class="close-modal">&times;</span>
+        </div>
+        <div class="search-input-container">
+            <input type="text" id="globalSearchInput" placeholder="Ketik nama file atau ekstensi... (minimal 2 karakter)" autocomplete="off">
+            <div class="search-icon">🔍</div>
+        </div>
+        <div class="search-results" id="searchResults">
+            <div class="empty-search">
+                <div class="empty-icon">🔍</div>
+                <p>Ketik untuk mencari file di semua folder</p>
+            </div>
+        </div>
+        <div class="search-stats" id="searchStats"></div>
+    </div>
+</div>
+
+<style>
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+        animation: fadeIn 0.3s;
+    }
+    .modal-content {
+        background-color: white;
+        margin: 5% auto;
+        border-radius: 10px;
+        width: 90%;
+        max-width: 800px;
+        max-height: 80vh;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        animation: slideIn 0.3s;
+    }
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.5rem;
+        border-bottom: 1px solid #e1e5e9;
+    }
+    .modal-header h2 {
+        margin: 0;
+        color: #333;
+    }
+    .close-modal {
+        font-size: 1.5rem;
+        cursor: pointer;
+        color: #666;
+        padding: 0.5rem;
+        line-height: 1;
+    }
+    .close-modal:hover {
+        color: #333;
+    }
+    .search-input-container {
+        position: relative;
+        padding: 1.5rem;
+        border-bottom: 1px solid #e1e5e9;
+    }
+    #globalSearchInput {
+        width: 100%;
+        padding: 0.75rem 1rem 0.75rem 2.5rem;
+        border: 2px solid #e1e5e9;
+        border-radius: 8px;
+        font-size: 1rem;
+        transition: all 0.3s;
+    }
+    #globalSearchInput:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    .search-input-container .search-icon {
+        position: absolute;
+        left: 2rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #666;
+    }
+    .search-results {
+        flex: 1;
+        overflow-y: auto;
+        max-height: 400px;
+    }
+    .empty-search {
+        text-align: center;
+        padding: 3rem;
+        color: #666;
+    }
+    .empty-search .empty-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+    .search-result-item {
+        display: flex;
+        align-items: center;
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid #f0f0f0;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    .search-result-item:hover {
+        background-color: #f8f9fa;
+    }
+    .search-result-item:last-child {
+        border-bottom: none;
+    }
+    .result-icon {
+        font-size: 1.5rem;
+        margin-right: 1rem;
+        width: 40px;
+        text-align: center;
+    }
+    .result-info {
+        flex: 1;
+    }
+    .result-name {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.25rem;
+    }
+    .result-meta {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.8rem;
+        color: #666;
+    }
+    .result-folder {
+        background: #e9ecef;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.7rem;
+    }
+    .result-action {
+        margin-left: auto;
+    }
+    .btn-open {
+        background: #667eea;
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 0.8rem;
+        font-weight: 500;
+        transition: background-color 0.2s;
+    }
+    .btn-open:hover {
+        background: #5a6fd8;
+    }
+    .search-stats {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid #e1e5e9;
+        font-size: 0.8rem;
+        color: #666;
+        background: #f8f9fa;
+    }
+    .loading-results {
+        text-align: center;
+        padding: 2rem;
+        color: #666;
+    }
+    .no-results {
+        text-align: center;
+        padding: 2rem;
+        color: #666;
+    }
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @keyframes slideIn {
+        from { transform: translateY(-50px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+    }
+</style>

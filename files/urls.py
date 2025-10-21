@@ -11,4 +11,14 @@ urlpatterns = [
     path('browse/<int:folder_id>/', views.browse_folder, name='browse_folder'),
     path('api/files/<int:folder_id>/', views.api_files, name='api_files'),
     path('api/search/', views.api_search, name='api_search'),  # Global search
+    path('offline/', views.offline_view, name='offline'),
+]
+from django.views.generic import TemplateView
+from django.urls import re_path
+
+urlpatterns += [
+    re_path(r'^sw\.js$', TemplateView.as_view(
+        template_name='sw.js',
+        content_type='application/javascript',
+    ), name='sw.js'),
 ]

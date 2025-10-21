@@ -65,13 +65,120 @@ def folder_delete(request, folder_id):
 
 @login_required
 def browse_folder(request, folder_id):
-    return render(request, 'files/browse.html')
+    folder = get_object_or_404(MonitoredFolder, id=folder_id, user=request.user)
+    return render(request, 'files/browse.html', {'folder': folder})
 
 def api_files(request, folder_id):
-    return JsonResponse({'files': []})
+    """API endpoint untuk infinite scroll"""
+    folder = get_object_or_404(MonitoredFolder, id=folder_id, user=request.user)
+
+    # Get parameters
+    page = int(request.GET.get('page', 1))
+    search_query = request.GET.get('search', '').lower()
+    page_size = 50  # Files per page
+
+    try:
+        files = []
+        if os.path.exists(folder.path) and os.path.isdir(folder.path):
+            # Get all files
+            all_files = []
+            for filename in os.listdir(folder.path):
+                filepath = os.path.join(folder.path, filename)
+                if os.path.isfile(filepath):
+                    stat = os.stat(filepath)
+                    all_files.append({
+                        'name': filename,
+                        'path': filepath,
+                        'size': stat.st_size,
+                        'modified': stat.st_mtime,
+                        'type': os.path.splitext(filename)[1].lower()
+                    })
+
+            # Apply search filter
+            if search_query:
+                filtered_files = [
+                    f for f in all_files
+                    if search_query in f['name'].lower() or search_query in f['type'].lower()
+                ]
+            else:
+                filtered_files = all_files
+
+            # Sort by modified date (newest first)
+            filtered_files.sort(key=lambda x: x['modified'], reverse=True)
+
+            # Pagination
+            total_files = len(filtered_files)
+            total_pages = math.ceil(total_files / page_size)
+
+            start_idx = (page - 1) * page_size
+            end_idx = start_idx + page_size
+
+            files = filtered_files[start_idx:end_idx]
+
+            has_more = end_idx < total_files
+
+        else:
+            has_more = False
+
+        return JsonResponse({
+            'files': files,
+            'has_more': has_more,
+            'total_files': len(files),
+            'current_page': page
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            'error': str(e),
+            'files': [],
+            'has_more': False
+        }, status=500)
 
 def api_search(request):
-    return JsonResponse({'results': []})
+    """API endpoint untuk global search"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'results': []})
+
+    search_query = request.GET.get('q', '').lower()
+    if not search_query or len(search_query) < 2:
+        return JsonResponse({'results': []})
+
+    try:
+        results = []
+        user_folders = MonitoredFolder.objects.filter(user=request.user, is_active=True)
+
+        for folder in user_folders:
+            if os.path.exists(folder.path) and os.path.isdir(folder.path):
+                try:
+                    for filename in os.listdir(folder.path):
+                        filepath = os.path.join(folder.path, filename)
+                        if os.path.isfile(filepath) and search_query in filename.lower():
+                            stat = os.stat(filepath)
+                            results.append({
+                                'name': filename,
+                                'path': filepath,
+                                'folder_name': folder.name,
+                                'size': stat.st_size,
+                                'modified': stat.st_mtime,
+                                'type': os.path.splitext(filename)[1].lower()
+                            })
+                except (PermissionError, OSError):
+                    continue
+
+        # Limit results
+        results = results[:100]
+
+        return JsonResponse({
+            'results': results,
+            'count': len(results)
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            'error': str(e),
+            'results': []
+        }, status=500)
+
 @login_required
 def folder_list(request):
     folders = MonitoredFolder.objects.filter(user=request.user).order_by('-created_at')
@@ -274,3 +381,5 @@ def api_search(request):
             'error': str(e),
             'results': []
         }, status=500)
+def offline_view(request):
+    return render(request, 'files/offline.html')
